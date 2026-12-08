@@ -61,17 +61,16 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function handleFileSelection(file) {
     hideError();
-    const validTypes = ['image/jpeg', 'image/png', 'image/pjpeg', 'image/x-png'];
-    const validExts = ['jpg', 'jpeg', 'png'];
+    const validExts = ['jpg', 'jpeg', 'png', 'webp'];
     const ext = file.name.rsplit ? file.name.rsplit('.').pop().toLowerCase() : file.name.split('.').pop().toLowerCase();
 
     if (!validExts.includes(ext)) {
-      showError(`Unsupported file extension '.${ext}'. Please upload a JPG or PNG image.`);
+      showError(`Unsupported file extension '.${ext}'. Please upload a JPG, PNG, or WebP image.`);
       return;
     }
 
-    if (file.size > 10 * 1024 * 1024) {
-      showError('File size exceeds 10MB limit.');
+    if (file.size > 8 * 1024 * 1024) {
+      showError('File size exceeds 8MB limit.');
       return;
     }
 

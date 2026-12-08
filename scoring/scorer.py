@@ -1,104 +1,251 @@
-from typing import Dict, Any
+from typing import Any, Dict, List
+
 
 class AuthenticityScorer:
     """
     Combines outputs from AIDetector, ForensicsDetector, and MetadataDetector
-    into a unified, accurate confidence score, category, and plain-language explanation.
+    into a calibrated confidence score, category, signal agreement summary,
+    and plain-language explanation.
     """
-    
+
     CATEGORY_AUTHENTIC = "Likely Authentic"
     CATEGORY_MANIPULATED = "Possibly Manipulated"
     CATEGORY_AI_GENERATED = "Likely AI-Generated"
+
+    # Tunable decision thresholds (calibrated via evaluate.py)
+    AI_STRONG_THRESHOLD = 0.54
+    AI_MEDIUM_THRESHOLD = 0.45
+    AI_LOW_THRESHOLD = 0.40
+
+    FORENSIC_MANIP_THRESHOLD = 0.45
+    ELA_MANIP_THRESHOLD = 0.50
+    NOISE_MANIP_THRESHOLD = 0.55
+    FFT_AI_THRESHOLD = 0.48
+
+    # Confidence caps
+    CAP_AI_SKIPPED = 65.0
+    CAP_DISAGREEMENT = 70.0
+    CAP_SINGLE_SIGNAL = 80.0
 
     def evaluate(
         self,
         ai_results: Dict[str, Any],
         forensic_results: Dict[str, Any],
-        metadata_results: Dict[str, Any]
+        metadata_results: Dict[str, Any],
     ) -> Dict[str, Any]:
-        
-        ai_score = ai_results.get("ai_score", 0.0)
-        forensic_score = forensic_results.get("forensic_score", 0.0)
-        ela_score = forensic_results.get("ela_score", 0.0)
-        fft_score = forensic_results.get("fft_score", 0.0)
-        noise_score = forensic_results.get("noise_consistency_score", 0.0)
-        
-        metadata_score = metadata_results.get("metadata_score", 0.0)
-        metadata_flags = metadata_results.get("flags", [])
+        ai_available = bool(ai_results.get("available", ai_results.get("ai_score") is not None))
+        raw_ai_score = ai_results.get("ai_score")
+        ai_score = float(raw_ai_score) if (ai_available and raw_ai_score is not None) else 0.0
 
-        explanations = []
+        forensic_score = float(forensic_results.get("forensic_score", 0.0))
+        ela_score = float(forensic_results.get("ela_score", 0.0))
+        fft_score = float(forensic_results.get("fft_score", 0.0))
+        noise_score = float(forensic_results.get("noise_consistency_score", 0.0))
 
-        # Check AI / Editing metadata triggers
-        ai_in_metadata = any("AI generator" in flag for flag in metadata_flags)
+        metadata_score = float(metadata_results.get("metadata_score", 0.0))
+        metadata_flags = list(metadata_results.get("flags", []))
+        c2pa_info = metadata_results.get("content_credentials") or {}
+        c2pa_present = bool(c2pa_info.get("present"))
+        c2pa_generator = c2pa_info.get("generator")
+        c2pa_is_ai = bool(c2pa_info.get("is_ai"))
+
+        ai_in_metadata = c2pa_is_ai or any("AI generator" in flag for flag in metadata_flags)
         editing_in_metadata = any("Editing software" in flag for flag in metadata_flags)
+        has_camera_exif = bool(
+            (metadata_results.get("camera_make") or metadata_results.get("camera_model"))
+            and not ai_in_metadata
+            and not editing_in_metadata
+        )
 
-        # 1. Determine Category & Accurate Confidence Percentage
-        if ai_score >= 0.50 or (ai_score >= 0.35 and fft_score >= 0.45) or ai_in_metadata:
-            # Physical forensic cross-validation: if ELA, FFT grid, and noise are clean and no AI EXIF metadata, avoid isolated false positives
-            if forensic_score < 0.20 and fft_score < 0.30 and ela_score < 0.30 and not ai_in_metadata and ai_score < 0.85:
-                category = self.CATEGORY_AUTHENTIC
-                confidence = (1.0 - max(ai_score * 0.1, forensic_score)) * 100.0
-                explanations.append("Physical ELA, 2D FFT, and noise analysis confirm natural camera structure without synthetic frequency artifacts.")
-                explanations.append("Neural classifier registered web compression texture indicators, but forensic checks verify authentic camera origin.")
-            else:
-                category = self.CATEGORY_AI_GENERATED
-                
-                if ai_in_metadata and ai_score < 0.5:
-                    confidence = 88.0
-                else:
-                    confidence = max(ai_score * 100.0, 65.0)
+        # 1. Classify each independent signal stance
+        if not ai_available:
+            ai_stance = "skipped"
+        elif ai_score >= self.AI_STRONG_THRESHOLD:
+            ai_stance = "ai"
+        elif ai_score < self.AI_LOW_THRESHOLD:
+            ai_stance = "authentic"
+        else:
+            ai_stance = "neutral"
 
-                explanations.append(f"AI classification model detected synthetic/AI generation indicators ({ai_score * 100:.1f}% probability).")
-                if fft_score >= 0.40:
-                    explanations.append("Frequency-domain FFT analysis revealed periodic upsampling grid artifacts typical of diffusion/GAN models.")
-                if ai_in_metadata:
-                    explanations.append("Image EXIF metadata explicitly contained AI generator signatures.")
+        if fft_score >= self.FFT_AI_THRESHOLD:
+            forensic_stance = "ai"
+        elif (
+            forensic_score >= self.FORENSIC_MANIP_THRESHOLD
+            or ela_score >= self.ELA_MANIP_THRESHOLD
+            or noise_score >= self.NOISE_MANIP_THRESHOLD
+        ):
+            forensic_stance = "manipulated"
+        elif (
+            forensic_score < 0.35
+            and ela_score < 0.45
+            and noise_score < 0.45
+            and fft_score < 0.40
+        ):
+            forensic_stance = "authentic"
+        else:
+            forensic_stance = "neutral"
 
-        elif forensic_score >= 0.35 or ela_score >= 0.40 or noise_score >= 0.45 or editing_in_metadata:
+        if ai_in_metadata:
+            metadata_stance = "ai"
+        elif editing_in_metadata:
+            metadata_stance = "manipulated"
+        elif has_camera_exif:
+            metadata_stance = "authentic"
+        else:
+            metadata_stance = "neutral"
+
+        explanations: List[str] = []
+        if not ai_available:
+            explanations.append("AI model check skipped. Verdict is based on forensic checks only.")
+
+        if c2pa_present and c2pa_generator:
+            explanations.append(f"Content Credentials found: {c2pa_generator}.")
+
+        # 2. Determine Verdict Category
+        is_ai_verdict = False
+        is_manip_verdict = False
+
+        if ai_in_metadata:
+            is_ai_verdict = True
+        elif ai_available:
+            if ai_score >= self.AI_STRONG_THRESHOLD:
+                is_ai_verdict = True
+            elif ai_score >= self.AI_MEDIUM_THRESHOLD:
+                # Require corroborating forensic anomaly (FFT or overall forensic score)
+                # so heavily compressed real photos (e.g. WhatsApp) with clean forensics are not misflagged
+                if fft_score >= self.FFT_AI_THRESHOLD or forensic_score >= 0.35:
+                    is_ai_verdict = True
+        else:
+            # Forensic-only fallback when AI model is skipped
+            if fft_score >= 0.55 and forensic_score >= self.FORENSIC_MANIP_THRESHOLD:
+                is_ai_verdict = True
+
+        if not is_ai_verdict:
+            if (
+                forensic_score >= self.FORENSIC_MANIP_THRESHOLD
+                or ela_score >= self.ELA_MANIP_THRESHOLD
+                or noise_score >= self.NOISE_MANIP_THRESHOLD
+                or editing_in_metadata
+            ):
+                is_manip_verdict = True
+
+        if is_ai_verdict:
+            category = self.CATEGORY_AI_GENERATED
+            target_stance = "ai"
+        elif is_manip_verdict:
             category = self.CATEGORY_MANIPULATED
-            
-            trigger_scores = [forensic_score * 100.0, ela_score * 100.0, noise_score * 100.0]
-            if editing_in_metadata:
-                trigger_scores.append(60.0)
-            
-            confidence = max(trigger_scores)
-
-            if ela_score >= 0.35:
-                explanations.append("Error Level Analysis (ELA) detected compression inconsistencies indicative of spliced or edited regions.")
-            if noise_score >= 0.40:
-                explanations.append("Block-level noise variance analysis showed inconsistent pixel noise across image sections.")
-            if editing_in_metadata:
-                explanations.append(f"Metadata analysis identified editing software tags ({metadata_results.get('software', 'photo editor')}).")
-            if not explanations:
-                explanations.append("Digital forensic checks identified subtle localized pixel compression anomalies.")
-
+            target_stance = "manipulated"
         else:
             category = self.CATEGORY_AUTHENTIC
-            # High confidence of authenticity when AI and forensic anomaly scores are low
-            max_anomaly = max(ai_score, forensic_score)
-            confidence = (1.0 - max_anomaly) * 100.0
+            target_stance = "authentic"
 
-            explanations.append("No significant AI generation patterns or localized compression anomalies detected.")
-            if metadata_results.get("has_exif") and metadata_results.get("camera_make"):
-                explanations.append(f"EXIF metadata is consistent with camera hardware ({metadata_results.get('camera_make')} {metadata_results.get('camera_model', '')}).")
+        # 3. Determine Signal Agreement & Disagreement
+        signal_stances = {
+            "AI Model": ai_stance,
+            "Forensic Analysis": forensic_stance,
+            "Metadata / Content Credentials": metadata_stance,
+        }
+        signals_agreed = [name for name, stance in signal_stances.items() if stance == target_stance]
+        signals_disagreed = [
+            name
+            for name, stance in signal_stances.items()
+            if stance not in (target_stance, "neutral", "skipped")
+        ]
 
-        # Clamp confidence cleanly between 5.0% and 99.9%
-        confidence = round(min(99.9, max(5.0, confidence)), 1)
+        # 4. Compute Calibrated Confidence Score
+        if category == self.CATEGORY_AI_GENERATED:
+            if ai_in_metadata and (not ai_available or ai_score < self.AI_MEDIUM_THRESHOLD):
+                raw_conf = 85.0
+            elif ai_available:
+                raw_conf = max(ai_score * 100.0, 62.0)
+                if forensic_stance == "ai":
+                    raw_conf = min(96.0, raw_conf + 4.0)
+            else:
+                raw_conf = min(65.0, max(fft_score, forensic_score) * 100.0)
 
-        explanation_text = " ".join(explanations)
+            if ai_available and ai_score >= self.AI_MEDIUM_THRESHOLD:
+                explanations.append(
+                    f"AI classification model detected synthetic generation indicators ({ai_score * 100:.1f}% probability)."
+                )
+            if fft_score >= self.FFT_AI_THRESHOLD:
+                explanations.append(
+                    "Frequency-domain FFT analysis revealed periodic upsampling artifacts."
+                )
+            if ai_in_metadata:
+                explanations.append("File metadata/Content Credentials explicitly identified an AI generator.")
+
+        elif category == self.CATEGORY_MANIPULATED:
+            trigger_scores = [forensic_score * 100.0, ela_score * 100.0, noise_score * 100.0]
+            if editing_in_metadata:
+                trigger_scores.append(62.0)
+            raw_conf = min(90.0, max(trigger_scores))
+
+            if ela_score >= self.ELA_MANIP_THRESHOLD:
+                explanations.append(
+                    "Error Level Analysis (ELA) detected localized compression inconsistencies."
+                )
+            if noise_score >= self.NOISE_MANIP_THRESHOLD:
+                explanations.append(
+                    "Block-level noise variance analysis showed inconsistent pixel noise across regions."
+                )
+            if editing_in_metadata:
+                explanations.append(
+                    f"Metadata identified editing software ({metadata_results.get('software') or 'photo editor'})."
+                )
+            if not any(
+                "Error Level Analysis" in e or "Block-level noise" in e or "Metadata identified" in e
+                for e in explanations
+            ):
+                explanations.append("Forensic checks identified moderate pixel compression anomalies.")
+
+        else:
+            # Likely Authentic
+            if ai_available:
+                max_anomaly = max(ai_score * 0.65, forensic_score * 0.75)
+                raw_conf = (1.0 - max_anomaly) * 95.0
+            else:
+                raw_conf = (1.0 - forensic_score) * 65.0
+
+            if ai_available and ai_score >= self.AI_MEDIUM_THRESHOLD:
+                explanations.append(
+                    "AI classifier registered mild compression-like texture cues, but physical forensic checks show no synthetic FFT or splicing artifacts."
+                )
+            else:
+                explanations.append(
+                    "No significant AI generation patterns or localized compression anomalies detected."
+                )
+            if has_camera_exif:
+                explanations.append(
+                    f"EXIF metadata matches camera hardware ({metadata_results.get('camera_make') or ''} {metadata_results.get('camera_model') or ''}).".strip()
+                )
+
+        # Apply strict confidence caps for skipped AI, signal disagreement, or weak single-signal verdicts
+        confidence = raw_conf
+        if not ai_available:
+            confidence = min(confidence, self.CAP_AI_SKIPPED)
+        if signals_disagreed:
+            confidence = min(confidence, self.CAP_DISAGREEMENT)
+        if len(signals_agreed) <= 1:
+            confidence = min(confidence, self.CAP_SINGLE_SIGNAL)
+
+        confidence = round(min(96.0, max(15.0, confidence)), 1)
 
         return {
             "category": category,
             "confidence_score": confidence,
+            "ai_available": ai_available,
+            "signals_agreed": signals_agreed,
+            "signals_disagreed": signals_disagreed,
+            "c2pa_generator": c2pa_generator if c2pa_present else None,
             "sub_scores": {
-                "ai_score": round(ai_score, 4),
+                "ai_score": round(ai_score, 4) if ai_available else None,
                 "forensic_score": round(forensic_score, 4),
                 "ela_score": round(ela_score, 4),
                 "fft_score": round(fft_score, 4),
                 "noise_consistency_score": round(noise_score, 4),
-                "metadata_score": round(metadata_score, 4)
+                "metadata_score": round(metadata_score, 4),
             },
             "metadata_flags": metadata_flags,
-            "explanation": explanation_text,
-            "heatmap_path": forensic_results.get("heatmap_path", "")
+            "explanation": " ".join(explanations),
+            "heatmap_path": forensic_results.get("heatmap_path", ""),
         }

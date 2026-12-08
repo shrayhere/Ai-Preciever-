@@ -18,9 +18,10 @@ ENV/
 *.db
 deepverify.db
 
-# User uploads
+# User uploads & evaluation dataset
 static/uploads/*
 !static/uploads/.gitkeep
+data/eval/
 
 # IDE / OS files
 .DS_Store

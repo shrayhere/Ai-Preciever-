@@ -68,8 +68,10 @@
 
         <div class="image-comparison">
           <div class="image-box">
-            <div class="image-box-header">ORIGINAL UPLOAD</div>
-            <img src="{{ url_for('main.uploaded_file', filename=scan.filename) }}" alt="Original Image">
+            <div class="image-box-header">ORIGINAL UPLOAD (PRIVACY)</div>
+            <div style="display: flex; align-items: center; justify-content: center; text-align: center; height: 240px; padding: 1.25rem; color: var(--text-secondary); font-size: 0.85rem;">
+              Original upload deleted immediately after analysis for privacy.
+            </div>
           </div>
 
           <div class="image-box">
@@ -81,6 +83,20 @@
             {% endif %}
           </div>
         </div>
+
+        {% if not scan.ai_available %}
+        <div class="findings-box" style="margin-top: 1.25rem; border-color: var(--badge-manipulated-border); background-color: var(--badge-manipulated-bg);">
+          <div class="findings-title" style="color: var(--badge-manipulated-text);">AI MODEL STATUS</div>
+          <div class="findings-text">AI model check skipped. Verdict is based on forensic checks only.</div>
+        </div>
+        {% endif %}
+
+        {% if scan.c2pa_generator %}
+        <div class="findings-box" style="margin-top: 1.25rem; border-color: var(--accent-amber);">
+          <div class="findings-title" style="color: var(--accent-amber);">CONTENT CREDENTIALS (C2PA)</div>
+          <div class="findings-text">Content Credentials found: {{ scan.c2pa_generator }}</div>
+        </div>
+        {% endif %}
 
         <div class="findings-box" style="margin-top: 1.5rem;">
           <div class="findings-title">PLAIN-LANGUAGE EXPLANATION</div>
@@ -99,11 +115,19 @@
         <div class="metric-group">
           <div class="metric-label-row">
             <span class="metric-name">Neural AI Generation Classifier</span>
-            <span class="metric-score">{{ "%.3f"|format(scan.ai_score or 0.0) }}</span>
+            {% if scan.ai_available and scan.ai_score is not none %}
+              <span class="metric-score">{{ "%.3f"|format(scan.ai_score) }}</span>
+            {% else %}
+              <span class="metric-score" style="color: var(--text-muted);">Skipped</span>
+            {% endif %}
           </div>
           <div class="progress-bar-bg">
-            <div class="progress-bar-fill {% if (scan.ai_score or 0) >= 0.5 %}fill-high{% elif (scan.ai_score or 0) >= 0.3 %}fill-med{% else %}fill-low{% endif %}"
-                 data-progress="{{ '%.1f'|format((scan.ai_score or 0.0) * 100) }}"></div>
+            {% if scan.ai_available and scan.ai_score is not none %}
+              <div class="progress-bar-fill {% if scan.ai_score >= 0.6 %}fill-high{% elif scan.ai_score >= 0.4 %}fill-med{% else %}fill-low{% endif %}"
+                   data-progress="{{ '%.1f'|format(scan.ai_score * 100) }}"></div>
+            {% else %}
+              <div class="progress-bar-fill fill-med" data-progress="0"></div>
+            {% endif %}
           </div>
         </div>
 
@@ -117,6 +141,20 @@
             <div class="progress-bar-fill {% if (scan.forensic_score or 0) >= 0.45 %}fill-high{% elif (scan.forensic_score or 0) >= 0.3 %}fill-med{% else %}fill-low{% endif %}"
                  data-progress="{{ '%.1f'|format((scan.forensic_score or 0.0) * 100) }}"></div>
           </div>
+        </div>
+
+        <!-- Signals Agreed -->
+        <div class="findings-box" style="margin-top: 1.5rem;">
+          <div class="findings-title">SIGNALS AGREEMENT</div>
+          <ul class="flags-list">
+            {% if scan.signals_agreed %}
+              {% for sig in scan.signals_agreed %}
+                <li>{{ sig }} agreed with verdict</li>
+              {% endfor %}
+            {% else %}
+              <li>No independent signals strongly agreed (confidence capped).</li>
+            {% endif %}
+          </ul>
         </div>
 
         <!-- EXIF Metadata Flags -->
