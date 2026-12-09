@@ -18,7 +18,8 @@
   </script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600;700&display=swap" media="print" onload="this.media='all'">
+  <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600;700&display=swap"></noscript>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
 </head>
 <body>
@@ -37,7 +38,7 @@
       </a>
       <nav class="nav-actions" aria-label="Primary">
         <a href="/" class="nav-link">New check</a>
-        <button type="button" class="theme-toggle" id="themeToggle" aria-label="Switch to dark theme">
+        <button type="button" class="theme-toggle" id="themeToggle" aria-pressed="false">
           <span id="themeToggleText">Dark mode</span>
         </button>
       </nav>

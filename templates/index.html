@@ -18,7 +18,8 @@
   </script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600;700&display=swap" media="print" onload="this.media='all'">
+  <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600;700&display=swap"></noscript>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
 </head>
 <body>
@@ -37,7 +38,7 @@
       </a>
       <nav class="nav-actions" aria-label="Primary">
         <a href="#history" class="nav-link nav-link-hide-mobile">Recent checks</a>
-        <button type="button" class="theme-toggle" id="themeToggle" aria-label="Switch to dark theme">
+        <button type="button" class="theme-toggle" id="themeToggle" aria-pressed="false">
           <span id="themeToggleText">Dark mode</span>
         </button>
       </nav>
@@ -51,7 +52,7 @@
     </section>
 
     <section class="lab-card" aria-label="Upload image">
-      <div class="dropzone" id="dropzone" tabindex="0" role="button" aria-label="Drop an image here or browse files">
+      <div class="dropzone" id="dropzone" tabindex="0" role="button" aria-labelledby="dropzoneTitle">
         <div class="dropzone-icon" aria-hidden="true">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
             <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
@@ -59,7 +60,7 @@
             <line x1="12" y1="3" x2="12" y2="15"></line>
           </svg>
         </div>
-        <div class="dropzone-title">Drop an image to inspect</div>
+        <div class="dropzone-title" id="dropzoneTitle">Drop an image to inspect</div>
         <div class="dropzone-text">JPG, PNG, or WebP · Max 8 MB · Max 6000 px per side</div>
         <button type="button" class="btn btn-secondary" id="btnBrowse">Browse files</button>
         <input type="file" id="fileInput" accept=".jpg,.jpeg,.png,.webp" hidden>
@@ -70,15 +71,15 @@
         <span class="samples-label">Try a sample without uploading:</span>
         <div class="samples-grid">
           <button type="button" class="sample-btn" data-sample-url="{{ url_for('static', filename='samples/phone_photo.jpg') }}" data-sample-name="IMG_sample_phone.jpg">
-            <img class="sample-thumb" src="{{ url_for('static', filename='samples/phone_photo.jpg') }}" alt="" width="32" height="32">
+            <img class="sample-thumb" src="{{ url_for('static', filename='samples/thumb_phone.jpg') }}" alt="" width="32" height="32">
             <span>Phone photo</span>
           </button>
           <button type="button" class="sample-btn" data-sample-url="{{ url_for('static', filename='samples/edited_photo.jpg') }}" data-sample-name="edited_sample.jpg">
-            <img class="sample-thumb" src="{{ url_for('static', filename='samples/edited_photo.jpg') }}" alt="" width="32" height="32">
+            <img class="sample-thumb" src="{{ url_for('static', filename='samples/thumb_edited.jpg') }}" alt="" width="32" height="32">
             <span>Edited photo</span>
           </button>
           <button type="button" class="sample-btn" data-sample-url="{{ url_for('static', filename='samples/ai_image.jpg') }}" data-sample-name="ai_sample.jpg">
-            <img class="sample-thumb" src="{{ url_for('static', filename='samples/ai_image.jpg') }}" alt="" width="32" height="32">
+            <img class="sample-thumb" src="{{ url_for('static', filename='samples/thumb_ai.jpg') }}" alt="" width="32" height="32">
             <span>AI image</span>
           </button>
         </div>

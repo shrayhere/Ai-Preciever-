@@ -11,10 +11,10 @@ document.addEventListener('DOMContentLoaded', () => {
     if (themeToggle && themeToggleText) {
       if (theme === 'dark') {
         themeToggleText.textContent = 'Light mode';
-        themeToggle.setAttribute('aria-label', 'Switch to light theme');
+        themeToggle.setAttribute('aria-pressed', 'true');
       } else {
         themeToggleText.textContent = 'Dark mode';
-        themeToggle.setAttribute('aria-label', 'Switch to dark theme');
+        themeToggle.setAttribute('aria-pressed', 'false');
       }
     }
   }
