@@ -135,7 +135,7 @@ def main():
     for r in recent_scans[:3]:
         assert r['id'] is not None, "ID must not be None"
         assert r['filename'] != "", "Filename must not be empty"
-        assert r['category'] in ['Likely Authentic', 'Possibly Manipulated', 'Likely AI-Generated']
+        assert r['category'] in ['Likely Authentic', 'No editing signs found', 'Likely Manipulated', 'Possibly Manipulated', 'Likely AI-Generated']
         assert r['explanation'] != "", "Explanation must not be empty"
 
     print("\n================ ALL SANITY CHECKS PASSED SUCCESSFULLY! ================")

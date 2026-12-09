@@ -22,9 +22,10 @@ def get_writable_upload_folder():
 
 class Config:
     SECRET_KEY = os.environ.get("SECRET_KEY", "deepverify-secret-key-super-secure")
-    MAX_CONTENT_LENGTH = 10 * 1024 * 1024  # 10 MB limit
+    MAX_CONTENT_LENGTH = 8 * 1024 * 1024  # 8 MB limit
+    MAX_IMAGE_DIMENSION = 6000  # Max 6000 px per side
     BASE_DIR = BASE_DIR
     UPLOAD_FOLDER = get_writable_upload_folder()
-    ALLOWED_EXTENSIONS = {"jpg", "jpeg", "png"}
-    ALLOWED_MIMETYPES = {"image/jpeg", "image/png", "image/pjpeg", "image/x-png"}
-
+    ALLOWED_EXTENSIONS = {"jpg", "jpeg", "png", "webp"}
+    ALLOWED_FORMATS = {"JPEG", "PNG", "WEBP"}
+    ALLOWED_MIMETYPES = {"image/jpeg", "image/png", "image/webp", "image/pjpeg", "image/x-png"}

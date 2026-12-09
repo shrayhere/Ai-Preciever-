@@ -1,5 +1,6 @@
 import os
 import io
+import uuid
 import numpy as np
 from PIL import Image, ImageChops, ImageEnhance, ImageFilter
 from .base_detector import BaseDetector
@@ -186,8 +187,7 @@ class ForensicsDetector(BaseDetector):
         except Exception:
             pass
 
-        base_name = os.path.splitext(os.path.basename(image_path))[0]
-        heatmap_filename = f"heatmap_{base_name}.png"
+        heatmap_filename = f"heatmap_{uuid.uuid4().hex}.png"
         save_path = os.path.join(output_dir, heatmap_filename)
 
         Image.fromarray(color_heatmap_rgb).save(save_path)
