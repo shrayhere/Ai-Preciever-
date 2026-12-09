@@ -1,193 +1,301 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="light">
+<html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>DeepVerify — Image authenticity check</title>
-  <meta name="description" content="Run an image authenticity check using error level analysis, noise patterns, and EXIF or C2PA metadata.">
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230f4c81' stroke-width='2'%3E%3Crect x='3' y='3' width='18' height='18' rx='3'/%3E%3Ccircle cx='12' cy='12' r='4'/%3E%3C/svg%3E">
-  <script>
-    (function () {
-      try {
-        var saved = localStorage.getItem('deepverify-theme');
-        if (saved === 'dark' || saved === 'light') {
-          document.documentElement.setAttribute('data-theme', saved);
-        }
-      } catch (e) {}
-    })();
-  </script>
+  <title>DeepVerify — Real, or rendered?</title>
+  <meta name="description" content="Someone always touched the picture. DeepVerify reads its pixels, noise and metadata to show you who, and how much.">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='10.5' fill='none' stroke='%23EDEAE3' stroke-width='1.5'/%3E%3Ccircle cx='12' cy='12' r='4' fill='%235EEAD4'/%3E%3C/svg%3E">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600;700&display=swap" media="print" onload="this.media='all'">
-  <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600;700&display=swap"></noscript>
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" media="print" onload="this.media='all'">
+  <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap"></noscript>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/landing.css') }}">
 </head>
 <body>
+  <div class="dv-page" id="dvPage">
+    <div class="dv-dot-grain" aria-hidden="true"></div>
+    <div class="dv-horizon" aria-hidden="true"></div>
+    <svg class="dv-strings" aria-hidden="true" viewBox="0 0 1440 860" preserveAspectRatio="xMidYMin slice">
+      <defs>
+        <linearGradient id="dvstr" x1="0" y1="0" x2="0" y2="738" gradientUnits="userSpaceOnUse">
+          <stop offset="0" stop-color="#EDEAE3" stop-opacity="0"></stop>
+          <stop offset="0.62" stop-color="#EDEAE3" stop-opacity="0"></stop>
+          <stop offset="1" stop-color="#EDEAE3" stop-opacity="0.35"></stop>
+        </linearGradient>
+      </defs>
+      <g stroke="url(#dvstr)" stroke-width="1">
+        <line x1="420" y1="0" x2="300" y2="738"></line>
+        <line x1="1020" y1="0" x2="1140" y2="738"></line>
+        <line x1="640" y1="0" x2="560" y2="738"></line>
+        <line x1="800" y1="0" x2="880" y2="738"></line>
+      </g>
+      <g fill="#5EEAD4">
+        <circle cx="300" cy="738" r="3"></circle>
+        <circle cx="1140" cy="738" r="3"></circle>
+        <circle cx="560" cy="738" r="3"></circle>
+        <circle cx="880" cy="738" r="3"></circle>
+      </g>
+    </svg>
 
-  <header class="navbar">
-    <div class="navbar-inner">
-      <a href="/" class="brand">
-        <span class="brand-mark" aria-hidden="true">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-            <rect x="3" y="3" width="18" height="18" rx="3"></rect>
-            <circle cx="12" cy="12" r="4"></circle>
-            <path d="M12 3v3M12 18v3M3 12h3M18 12h3"></path>
+    <div class="dv-shell">
+      <nav class="dv-nav" id="dvNav" aria-label="Primary">
+        <a href="/" class="dv-brand">
+          <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="10.5" fill="none" stroke="#EDEAE3" stroke-width="1.3"></circle>
+            <circle cx="12" cy="12" r="4" fill="#5EEAD4"></circle>
           </svg>
-        </span>
-        <span class="brand-title">DeepVerify</span>
-      </a>
-      <nav class="nav-actions" aria-label="Primary">
-        <a href="#history" class="nav-link nav-link-hide-mobile">Recent checks</a>
-        <button type="button" class="theme-toggle" id="themeToggle" aria-pressed="false">
-          <span id="themeToggleText">Dark mode</span>
-        </button>
+          <span class="dv-brand-name">DeepVerify</span>
+        </a>
+        <button type="button" class="dv-menu-btn" id="dvMenuBtn" aria-expanded="false" aria-controls="dvNavPills">Menu</button>
+        <div class="dv-nav-pills" id="dvNavPills">
+          <a href="#how" class="dv-nav-pill is-active">How it works</a>
+          <a href="#proof" class="dv-nav-pill">Accuracy</a>
+          <a href="#recent" class="dv-nav-pill">Recent checks</a>
+        </div>
+        <a href="#check" class="dv-nav-cta">Check an image</a>
       </nav>
-    </div>
-  </header>
 
-  <main class="container">
-    <section class="hero">
-      <h1 class="hero-title">Is this photo real?</h1>
-      <p class="hero-subtitle">Run an image authenticity check with error level analysis, noise patterns, and metadata.</p>
-    </section>
-
-    <section class="lab-card" aria-label="Upload image">
-      <div class="dropzone" id="dropzone" tabindex="0" role="button" aria-labelledby="dropzoneTitle">
-        <div class="dropzone-icon" aria-hidden="true">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-            <polyline points="17 8 12 3 7 8"></polyline>
-            <line x1="12" y1="3" x2="12" y2="15"></line>
-          </svg>
-        </div>
-        <div class="dropzone-title" id="dropzoneTitle">Drop an image to inspect</div>
-        <div class="dropzone-text">JPG, PNG, or WebP · Max 8 MB · Max 6000 px per side</div>
-        <button type="button" class="btn btn-secondary" id="btnBrowse">Browse files</button>
-        <input type="file" id="fileInput" accept=".jpg,.jpeg,.png,.webp" hidden>
+      <div class="dv-fp-wrap" aria-hidden="true">
+        <canvas class="dv-fp-canvas" id="dvFingerprint" width="720" height="720"></canvas>
       </div>
 
-      <!-- Instant sample buttons -->
-      <div class="samples-section">
-        <span class="samples-label">Try a sample without uploading:</span>
-        <div class="samples-grid">
-          <button type="button" class="sample-btn" data-sample-url="{{ url_for('static', filename='samples/phone_photo.jpg') }}" data-sample-name="IMG_sample_phone.jpg">
-            <img class="sample-thumb" src="{{ url_for('static', filename='samples/thumb_phone.jpg') }}" alt="" width="32" height="32">
-            <span>Phone photo</span>
+      <header class="dv-hero" id="dvHeroDrop">
+        <p class="dv-pill"><span class="dv-pill-dot" aria-hidden="true"></span>IMAGE FORENSICS · FREE</p>
+        <h1 class="dv-h1">Real, or<br><em>rendered?</em></h1>
+        <p class="dv-hero-sub">Someone always touched the picture. DeepVerify reads its pixels, noise and metadata to show you who, and how much.</p>
+        <div class="dv-hero-actions">
+          <button type="button" class="dv-btn-teal" id="heroDropBtn">
+            Drop an image
+            <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+              <path d="M3 8h10M9 4l4 4-4 4" fill="none" stroke="#03231D" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"></path>
+            </svg>
           </button>
-          <button type="button" class="sample-btn" data-sample-url="{{ url_for('static', filename='samples/edited_photo.jpg') }}" data-sample-name="edited_sample.jpg">
-            <img class="sample-thumb" src="{{ url_for('static', filename='samples/thumb_edited.jpg') }}" alt="" width="32" height="32">
-            <span>Edited photo</span>
-          </button>
-          <button type="button" class="sample-btn" data-sample-url="{{ url_for('static', filename='samples/ai_image.jpg') }}" data-sample-name="ai_sample.jpg">
-            <img class="sample-thumb" src="{{ url_for('static', filename='samples/thumb_ai.jpg') }}" alt="" width="32" height="32">
-            <span>AI image</span>
-          </button>
+          <a href="#demo" class="dv-btn-ghost">Try a sample photo</a>
         </div>
-      </div>
+      </header>
 
-      <!-- Selected file preview -->
-      <div class="preview-container" id="previewContainer">
-        <div class="preview-grid">
-          <div class="preview-img-wrapper">
-            <img id="previewImg" class="preview-img" src="" alt="Selected image preview" width="96" height="96">
-          </div>
-          <div class="preview-info">
-            <div class="preview-filename" id="previewFilename">image.jpg</div>
-            <div class="preview-meta" id="previewMeta">0.0 MB</div>
-            <div class="preview-actions">
-              <button type="button" class="btn btn-primary" id="btnAnalyze">Run authenticity check</button>
-              <button type="button" class="btn btn-secondary" id="btnRemove">Remove</button>
+      <section class="dv-demo" id="demo" aria-label="Interactive sample demo">
+        <div role="group" aria-label="Try a sample" class="dv-tabs">
+          <button type="button" class="dv-tab" data-sample-idx="0" aria-pressed="false">Phone photo</button>
+          <button type="button" class="dv-tab" data-sample-idx="1" aria-pressed="true">Edited photo</button>
+          <button type="button" class="dv-tab" data-sample-idx="2" aria-pressed="false">AI image</button>
+        </div>
+
+        <div class="dv-sticker dv-sticker-1" aria-hidden="true">
+          <span id="demoSt1k">METADATA</span>
+          <strong id="demoSt1" style="font-weight:500;">Adobe Photoshop found</strong>
+        </div>
+        <div class="dv-sticker dv-sticker-2" id="demoSt2Box" aria-hidden="true">
+          <span id="demoSt2k">ELA</span>
+          <strong id="demoSt2" style="font-weight:500;">Pasted region detected</strong>
+        </div>
+
+        <div class="dv-panel">
+          <div class="dv-panel-left">
+            <div class="dv-panel-meta">
+              <span id="demoFname">IMG_2041.jpg · 4032×3024</span>
+              <span>ORIGINAL ⟷ ERROR LEVEL</span>
             </div>
+            <div class="dv-stage">
+              <canvas class="dv-demo-canvas" id="dvDemoCanvas" width="640" height="400"></canvas>
+              <div class="dv-stage-dots" aria-hidden="true"></div>
+              <div class="dv-divider" id="demoDivider" aria-hidden="true"></div>
+              <div class="dv-handle" id="demoHandle" aria-hidden="true">
+                <svg width="16" height="16" viewBox="0 0 16 16">
+                  <path d="M6 4L2 8l4 4M10 4l4 4-4 4" fill="none" stroke="#09090A" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path>
+                </svg>
+              </div>
+              <div class="dv-scan" aria-hidden="true"></div>
+              <label class="dv-split-label">
+                <span class="dv-sr-only">Compare original and heatmap</span>
+                <input type="range" class="dv-split-input" id="demoSplitInput" min="0" max="100" value="50">
+              </label>
+            </div>
+            <p class="dv-compare-hint">Drag across the photo to compare</p>
+          </div>
+
+          <div class="dv-panel-right">
+            <div class="dv-verdict-row">
+              <div class="dv-ring-box" id="demoRingBox">
+                <div class="dv-ring-inner" id="demoPct">62%</div>
+              </div>
+              <div>
+                <p class="dv-verdict-kicker">VERDICT</p>
+                <p class="dv-verdict-text" id="demoVerdict">Likely&#10;manipulated</p>
+              </div>
+            </div>
+
+            <div class="dv-sigs" id="demoSigs"></div>
+            <p class="dv-panel-why" id="demoWhy">The bright patch on the right compresses differently from the rest of the photo, and the file was saved by editing software.</p>
           </div>
         </div>
-      </div>
 
-      <!-- Analysing state -->
-      <div class="loading-overlay" id="loadingOverlay" aria-live="polite">
-        <div class="analyzing-layout">
-          <div class="scan-preview-box">
-            <img id="scanPreviewImg" class="scan-preview-img" src="" alt="Image under inspection" width="140" height="140">
-            <div class="scan-line" aria-hidden="true"></div>
+        <div class="dv-run-real-wrap">
+          <button type="button" class="dv-run-real-btn" id="runSampleRealBtn">Run this sample for real →</button>
+        </div>
+      </section>
+
+      <section class="dv-how" id="how">
+        <div class="dv-how-head">
+          <h2 class="dv-h2">Five seconds.<br>Four <em>witnesses.</em></h2>
+          <p class="dv-how-sub">Every image is questioned by four independent checks. Watch one go through the pipeline.</p>
+        </div>
+
+        <div class="dv-prog-track" aria-hidden="true"><div class="dv-prog"></div></div>
+        <div class="dv-steps">
+          <div class="dv-step">
+            <div class="dv-step1-box" aria-hidden="true">
+              <div class="dv-drop">
+                <div class="dv-drop-pic"><div class="dv-drop-dots"></div></div>
+                <div class="dv-drop-bar"></div>
+              </div>
+              <div class="dv-chip">IMG_2041.jpg</div>
+            </div>
+            <p class="dv-step-k">01 · UPLOAD</p>
+            <p class="dv-step-p">You drop a photo. The original is deleted the moment the check ends.</p>
           </div>
-          <div class="scan-steps-panel">
-            <div class="scan-steps-title" id="analyzingTitle">Inspecting image…</div>
-            <ol class="scan-steps-list" id="scanStepsList">
-              <li class="scan-step is-active" data-step="0"><span class="scan-step-dot" aria-hidden="true"></span>Reading file</li>
-              <li class="scan-step" data-step="1"><span class="scan-step-dot" aria-hidden="true"></span>Error level analysis</li>
-              <li class="scan-step" data-step="2"><span class="scan-step-dot" aria-hidden="true"></span>Noise pattern</li>
-              <li class="scan-step" data-step="3"><span class="scan-step-dot" aria-hidden="true"></span>Metadata</li>
-            </ol>
+
+          <div class="dv-step">
+            <div class="dv-ela-box" aria-hidden="true">
+              <div class="dv-ela-grid" id="dvPipeEla"></div>
+              <div class="dv-scan"></div>
+            </div>
+            <p class="dv-step-k">02 · ERROR LEVEL</p>
+            <p class="dv-step-p">We re-save it once. Pasted parts re-compress differently and glow.</p>
+          </div>
+
+          <div class="dv-step">
+            <div class="dv-noise-box" aria-hidden="true">
+              <div class="dv-noise-col">
+                <div class="dv-grain"></div>
+                <span class="dv-noise-lbl">CAMERA GRAIN</span>
+              </div>
+              <div class="dv-noise-col">
+                <div class="dv-grid-pat"></div>
+                <span class="dv-noise-lbl is-amber">AI PATTERN</span>
+              </div>
+            </div>
+            <p class="dv-step-k">03 · NOISE</p>
+            <p class="dv-step-p">Real sensors leave random grain. Generators leave tidy, repeating grids.</p>
+          </div>
+
+          <div class="dv-step">
+            <div class="dv-meta-box" aria-hidden="true">
+              <div class="dv-type" style="animation-delay:0s">Make: Apple</div>
+              <div class="dv-type" style="animation-delay:0.6s">Model: iPhone 15 Pro</div>
+              <div class="dv-type" style="animation-delay:1.2s">Date: 2026-11-30</div>
+              <div class="dv-type" style="animation-delay:1.8s;color:#FBBF24">Software: Photoshop</div>
+            </div>
+            <p class="dv-step-k">04 · METADATA</p>
+            <p class="dv-step-p">The file's own diary: camera, date, editing apps, Content Credentials.</p>
+          </div>
+
+          <div class="dv-step">
+            <svg viewBox="0 0 200 150" width="100%" height="150" role="img" aria-label="Three signals joining into one verdict of 62 percent">
+              <path class="dv-thread" d="M4 24 C 80 24, 90 75, 140 75" fill="none" stroke="#FBBF24" stroke-width="1.6"></path>
+              <path class="dv-thread" d="M4 75 C 60 75, 90 75, 140 75" fill="none" stroke="#5EEAD4" stroke-width="1.6" style="animation-delay:0.3s"></path>
+              <path class="dv-thread" d="M4 126 C 80 126, 90 75, 140 75" fill="none" stroke="#FBBF24" stroke-width="1.6" style="animation-delay:0.6s"></path>
+              <circle cx="160" cy="75" r="30" fill="none" stroke="rgba(255,255,255,0.10)" stroke-width="6"></circle>
+              <circle class="dv-ring" cx="160" cy="75" r="30" fill="none" stroke="#FBBF24" stroke-width="6" stroke-linecap="round" transform="rotate(-90 160 75)"></circle>
+              <text x="160" y="80" text-anchor="middle" fill="#EDEAE3" font-family="Inter,sans-serif" font-size="15" font-weight="600">62%</text>
+            </svg>
+            <p class="dv-step-k">05 · VERDICT</p>
+            <p class="dv-step-p">The threads meet. Agreement raises confidence; disagreement caps it.</p>
           </div>
         </div>
-      </div>
+      </section>
 
-      <div class="error-banner" id="errorBanner" role="alert"></div>
-    </section>
-
-    <!-- Scan History -->
-    <section id="history" aria-label="Recent checks">
-      <div class="section-header-row">
-        <div>
-          <h2 class="section-title">Recent checks</h2>
-          <p class="section-subtitle">History is kept for this browser session (last 7 checks). Uploaded originals are deleted right after inspection.</p>
+      <section class="dv-proof" id="proof">
+        <p class="dv-proof-k">WHAT IT'S REALLY LOOKING FOR</p>
+        <div class="dv-hm">
+          <span class="dv-hm-word dv-hm-human" aria-hidden="true">human</span>
+          <span class="dv-hm-word dv-hm-machine" aria-hidden="true">machine</span>
+          <div class="dv-pl" aria-hidden="true">
+            <div class="dv-pl-art"><div class="dv-pl-dots"></div></div>
+            <div class="dv-pl-knob"></div>
+            <span class="dv-pl-lbl">light, lens, grain</span>
+          </div>
+          <div class="dv-spark" aria-hidden="true"></div>
+          <div class="dv-pr" aria-hidden="true">
+            <div class="dv-pr-slot"></div>
+            <span class="dv-pr-lbl">patterns, tidy noise</span>
+          </div>
         </div>
-        {% if recent_scans %}
-          <button type="button" class="btn btn-danger-ghost" id="btnClearHistory">Clear history</button>
-        {% endif %}
-      </div>
+        <p class="dv-quote">A camera remembers the light. A generator remembers its training. <em>DeepVerify reads the difference.</em></p>
+        <p class="dv-proof-note">Tested on 82 real and AI images. Every result shows its confidence: a hint, never proof.</p>
+      </section>
 
-      <div class="history-card">
-        {% if recent_scans %}
-          <div class="table-responsive">
-            <table class="history-table">
-              <thead>
-                <tr>
-                  <th>Filename</th>
-                  <th>Verdict</th>
-                  <th>Confidence</th>
-                  <th>Checked at</th>
-                  <th>Report</th>
-                </tr>
-              </thead>
-              <tbody>
-                {% for scan in recent_scans %}
+      <section class="dv-cta" id="check">
+        <div class="dv-cta-dots" aria-hidden="true"></div>
+        <h2 class="dv-cta-h2">Check it <em>before</em><br>you share it.</h2>
+        <p class="dv-cta-sub">JPG, PNG or WebP · up to 8 MB · originals deleted right after the check</p>
+        <div class="dv-cta-actions">
+          <button type="button" class="dv-cta-btn-dark" id="ctaBrowseBtn">Browse files</button>
+          <button type="button" class="dv-cta-btn-light" id="ctaSampleBtn">Use a sample</button>
+        </div>
+        <input type="file" id="fileInput" accept=".jpg,.jpeg,.png,.webp" hidden>
+        <div class="dv-upload-status" id="uploadStatus" role="status" aria-live="polite"></div>
+      </section>
+
+      <section class="dv-recent" id="recent" aria-label="Recent checks">
+        <div class="dv-recent-head">
+          <div>
+            <h2 class="dv-recent-title">Recent checks</h2>
+            <p class="dv-recent-sub">History is kept for this browser session (last 7 checks). Originals are deleted right after inspection.</p>
+          </div>
+          {% if recent_scans %}
+            <button type="button" class="dv-clear-btn" id="btnClearHistory">Clear history</button>
+          {% endif %}
+        </div>
+
+        <div class="dv-recent-card">
+          {% if recent_scans %}
+            <div class="dv-table-wrap">
+              <table class="dv-table">
+                <thead>
                   <tr>
-                    <td class="font-mono">{{ scan.filename }}</td>
-                    <td>
-                      {% if scan.category == 'Likely Authentic' %}
-                        <span class="badge badge-authentic">Likely Authentic</span>
-                      {% elif scan.category == 'No editing signs found' %}
-                        <span class="badge badge-neutral">No editing signs found</span>
-                      {% elif scan.category in ('Likely Manipulated', 'Possibly Manipulated') %}
-                        <span class="badge badge-manipulated">{{ scan.category }}</span>
-                      {% else %}
-                        <span class="badge badge-ai">Likely AI-Generated</span>
-                      {% endif %}
-                    </td>
-                    <td class="font-mono">{{ "%.1f"|format(scan.final_score) }}%</td>
-                    <td><time class="local-time" data-iso="{{ scan.upload_time_iso }}">{{ scan.upload_time }}</time></td>
-                    <td>
-                      <a href="/results/{{ scan.id }}" class="btn btn-secondary" style="padding: 0.35rem 0.7rem; font-size: 0.8rem;">View</a>
-                    </td>
+                    <th>Filename</th>
+                    <th>Verdict</th>
+                    <th>Confidence</th>
+                    <th>Checked at</th>
+                    <th>Report</th>
                   </tr>
-                {% endfor %}
-              </tbody>
-            </table>
-          </div>
-        {% else %}
-          <div class="empty-state">
-            <div class="empty-state-title">No checks yet in this session</div>
-            <div>Drop an image above or click one of the three samples to see a report.</div>
-          </div>
-        {% endif %}
-      </div>
-    </section>
-  </main>
+                </thead>
+                <tbody>
+                  {% for scan in recent_scans %}
+                    <tr>
+                      <td class="dv-mono">{{ scan.filename }}</td>
+                      <td>
+                        {% if scan.category == 'Likely Authentic' or scan.category == 'No editing signs found' %}
+                          <span class="dv-badge dv-badge-teal">{{ scan.category }}</span>
+                        {% elif scan.category in ('Likely Manipulated', 'Possibly Manipulated') %}
+                          <span class="dv-badge dv-badge-amber">{{ scan.category }}</span>
+                        {% else %}
+                          <span class="dv-badge dv-badge-pink">{{ scan.category }}</span>
+                        {% endif %}
+                      </td>
+                      <td class="dv-mono">{{ "%.1f"|format(scan.final_score) }}%</td>
+                      <td><time class="local-time" data-iso="{{ scan.upload_time_iso }}">{{ scan.upload_time }}</time></td>
+                      <td><a href="/results/{{ scan.id }}" class="dv-view-link">View</a></td>
+                    </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
+          {% else %}
+            <div class="dv-empty">No checks yet in this session. Drop an image above or run a sample to see a report.</div>
+          {% endif %}
+        </div>
+      </section>
 
-  <footer class="footer">
-    DeepVerify · Image authenticity check · Originals deleted immediately after inspection
-  </footer>
+      <footer class="dv-footer">
+        <span>DeepVerify · built by Shaurya Gupta</span>
+        <span>Results are a hint, not proof.</span>
+      </footer>
+    </div>
+  </div>
 
-  <script src="{{ url_for('static', filename='js/main.js') }}" defer></script>
+  <script src="{{ url_for('static', filename='js/landing.js') }}" defer></script>
 </body>
 </html>
