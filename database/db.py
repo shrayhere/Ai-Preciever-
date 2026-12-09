@@ -46,6 +46,7 @@ def init_db():
             ai_available INTEGER DEFAULT 1,
             forensic_score REAL,
             metadata_flags TEXT,
+            sub_scores TEXT,
             signals_agreed TEXT,
             c2pa_generator TEXT,
             final_score REAL,
@@ -59,6 +60,7 @@ def init_db():
         migrations = [
             ("session_id", "TEXT"),
             ("ai_available", "INTEGER DEFAULT 1"),
+            ("sub_scores", "TEXT"),
             ("signals_agreed", "TEXT"),
             ("c2pa_generator", "TEXT"),
         ]

@@ -7,7 +7,7 @@ class ScanRecord:
     @staticmethod
     def _deserialize(row) -> dict:
         d = dict(row)
-        for json_col in ("metadata_flags", "signals_agreed"):
+        for json_col in ("metadata_flags", "signals_agreed", "sub_scores"):
             val = d.get(json_col)
             if isinstance(val, str):
                 try:
@@ -16,7 +16,21 @@ class ScanRecord:
                     pass
         if d.get("signals_agreed") is None:
             d["signals_agreed"] = []
+        if not isinstance(d.get("sub_scores"), dict):
+            d["sub_scores"] = {
+                "ai_score": d.get("ai_score"),
+                "forensic_score": d.get("forensic_score") or 0.0,
+                "ela_score": 0.0,
+                "fft_score": 0.0,
+                "noise_consistency_score": 0.0,
+                "metadata_score": 0.0,
+            }
         d["ai_available"] = bool(d.get("ai_available", 1))
+        raw_time = d.get("upload_time") or ""
+        if raw_time and "T" not in raw_time:
+            d["upload_time_iso"] = raw_time.replace(" ", "T") + "Z"
+        else:
+            d["upload_time_iso"] = raw_time
         return d
 
     @staticmethod
@@ -33,20 +47,22 @@ class ScanRecord:
         ai_available: bool = True,
         signals_agreed: Optional[list] = None,
         c2pa_generator: Optional[str] = None,
+        sub_scores: Optional[dict] = None,
     ) -> int:
         conn = get_db_connection()
         cursor = conn.cursor()
         flags_str = json.dumps(metadata_flags) if isinstance(metadata_flags, (list, dict)) else str(metadata_flags)
         agreed_str = json.dumps(signals_agreed or [])
+        sub_scores_str = json.dumps(sub_scores or {})
 
         cursor.execute(
             """
             INSERT INTO scans (
                 session_id, filename, ai_score, ai_available, forensic_score,
-                metadata_flags, signals_agreed, c2pa_generator,
+                metadata_flags, sub_scores, signals_agreed, c2pa_generator,
                 final_score, category, explanation, heatmap_path
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 session_id,
@@ -55,6 +71,7 @@ class ScanRecord:
                 1 if ai_available else 0,
                 forensic_score,
                 flags_str,
+                sub_scores_str,
                 agreed_str,
                 c2pa_generator,
                 final_score,

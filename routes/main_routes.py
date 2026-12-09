@@ -168,6 +168,7 @@ def analyze():
             ai_available=final_res["ai_available"],
             signals_agreed=final_res["signals_agreed"],
             c2pa_generator=final_res["c2pa_generator"],
+            sub_scores=final_res["sub_scores"],
         )
 
         return jsonify({

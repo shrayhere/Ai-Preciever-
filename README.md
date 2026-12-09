@@ -1,11 +1,21 @@
-# DeepVerify (AI-Preciever) — AI Image Authenticity & Deepfake Detection Platform
+# DeepVerify (AI-Preciever) — Image Authenticity Check Platform
 
 [![Live Demo](https://img.shields.io/badge/Vercel-Live_Demo-000000?style=for-the-badge&logo=vercel)](https://deepverify-beige.vercel.app)
 [![GitHub Repo](https://img.shields.io/badge/GitHub-Ai--Preciever--181717?style=for-the-badge&logo=github)](https://github.com/shrayhere/Ai-Preciever-)
 
-DeepVerify is a web-based multi-signal image forensic analysis platform built with Python, Flask, PyTorch, and Hugging Face Vision Transformers. It evaluates uploaded images (JPG/PNG/WebP, up to 8 MB and 6000×6000 px) to determine whether they are **Likely Authentic**, **Possibly Manipulated**, or **Likely AI-Generated**, providing an explainable breakdown of forensic sub-scores, EXIF/C2PA metadata, signal agreement, and generated Error Level Analysis (ELA) heatmaps.
+DeepVerify is a multi-signal image authenticity check web app built with Python, Flask, PyTorch, and Hugging Face Vision Transformers. It inspects uploaded images (JPG/PNG/WebP, up to 8 MB and 6000×6000 px) to report **Likely Authentic**, **No editing signs found**, **Likely Manipulated**, or **Likely AI-Generated**, with a draggable ELA heatmap comparison slider, per-signal risk cards, EXIF/C2PA metadata audit, and per-session history.
 
 🌐 **Live Deployment URL:** [https://deepverify-beige.vercel.app](https://deepverify-beige.vercel.app)
+
+> **Hosted Demo Note:** The neural AI model is off on the hosted Vercel demo (`HF_SPACE_URL` is not configured). In that mode, DeepVerify runs physical forensic and metadata checks only, never claims **"Likely Authentic"**, and reports **"No editing signs found — Can't confirm whether it's AI-generated without the AI model"** with capped confidence.
+
+---
+
+## 📸 Screenshots
+
+| Home (Light) | Analysing | Results & Heatmap Slider | Mobile (390px) |
+| --- | --- | --- | --- |
+| ![Home](docs/screenshots/home.png) | ![Analysing](docs/screenshots/analyzing.png) | ![Results](docs/screenshots/result.png) | ![Mobile](docs/screenshots/mobile.png) |
 
 ---
 
@@ -63,9 +73,10 @@ deepverify/
 ├── scoring/
 │   └── scorer.py          # Multi-signal authenticity evaluator
 ├── static/
-│   ├── css/style.css      # Custom dark glassmorphism design system
-│   ├── js/main.js         # File upload & clear audit log interactive JS
-│   └── uploads/           # Generated visual heatmaps & user uploads
+│   ├── css/style.css      # Light/dark forensic lab design system
+│   ├── js/main.js         # Upload, samples, slider, local timestamps, theme toggle
+│   ├── samples/           # Built-in phone, edited, and AI sample images
+│   └── uploads/           # Generated visual heatmaps (originals deleted)
 └── templates/
     ├── index.html         # Main upload dashboard & audit log table
     └── results.html       # Visual forensic analysis report view

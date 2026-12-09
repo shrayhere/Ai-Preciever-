@@ -367,20 +367,80 @@ def test_ai_skipped_scorer_and_results_page(isolated_env, monkeypatch):
     raw = _make_image_bytes("JPEG", size=(160, 160))
     post_res = client.post(
         "/analyze",
-        data={"image": (io.BytesIO(raw), "test.jpg")},
+        data={"image": (io.BytesIO(raw), "IMG_2041.jpg")},
         content_type="multipart/form-data",
     )
     assert post_res.status_code == 200
     scan_id = post_res.get_json()["scan_id"]
 
+    # Full original filename including prefix before underscore must be preserved
+    home_html = client.get("/").get_data(as_text=True)
+    assert "IMG_2041.jpg" in home_html
+    assert "deepfake" not in home_html.lower()
+
     page = client.get(f"/results/{scan_id}")
     assert page.status_code == 200
     html = page.get_data(as_text=True)
-    assert "AI model check skipped. Verdict is based on forensic checks only." in html
+    assert "IMG_2041.jpg" in html
+    assert "No editing signs found" in html
+    assert "Likely Authentic" not in html
+    assert "Can't confirm whether it's AI-generated without the AI model." in html
+    assert html.count("AI model check skipped. Verdict is based on forensic checks only.") == 1
+    assert "Tested on 82 images: 59.8% accuracy. Treat results as a hint, not proof." in html
+    assert "deepfake" not in html.lower()
 
     # Confidence must be capped when AI model is skipped
     hist = client.get("/history").get_json()["scans"]
+    assert hist[0]["category"] == AuthenticityScorer.CATEGORY_NO_EDITING_SIGNS
     assert hist[0]["final_score"] <= AuthenticityScorer.CAP_AI_SKIPPED
+    assert hist[0]["upload_time_iso"].endswith("Z")
+
+
+def test_ai_skipped_strong_forensics_keeps_likely_manipulated():
+    scorer = AuthenticityScorer()
+    out = scorer.evaluate(
+        {"available": False, "ai_score": None},
+        {"forensic_score": 0.52, "ela_score": 0.56, "fft_score": 0.12, "noise_consistency_score": 0.45},
+        {"metadata_score": 0.0, "flags": []},
+    )
+    assert out["category"] == AuthenticityScorer.CATEGORY_MANIPULATED
+    assert out["category"] == "Likely Manipulated"
+    assert "AI model check skipped" not in out["explanation"]
+
+
+def test_sample_images_exist_and_produce_expected_verdicts():
+    from detectors.forensics_detector import ForensicsDetector
+    import tempfile
+
+    samples_dir = os.path.join(ROOT_DIR, "static", "samples")
+    for fname in ("phone_photo.jpg", "edited_photo.jpg", "ai_image.jpg"):
+        assert os.path.isfile(os.path.join(samples_dir, fname))
+
+    meta_det = MetadataDetector()
+    for_det = ForensicsDetector()
+    scorer = AuthenticityScorer()
+    ai_skipped = {"available": False, "ai_score": None}
+
+    with tempfile.TemporaryDirectory() as td:
+        phone_out = scorer.evaluate(
+            ai_skipped,
+            for_det.analyze(os.path.join(samples_dir, "phone_photo.jpg"), output_heatmap_dir=td),
+            meta_det.analyze(os.path.join(samples_dir, "phone_photo.jpg")),
+        )
+        edited_out = scorer.evaluate(
+            ai_skipped,
+            for_det.analyze(os.path.join(samples_dir, "edited_photo.jpg"), output_heatmap_dir=td),
+            meta_det.analyze(os.path.join(samples_dir, "edited_photo.jpg")),
+        )
+        ai_out = scorer.evaluate(
+            ai_skipped,
+            for_det.analyze(os.path.join(samples_dir, "ai_image.jpg"), output_heatmap_dir=td),
+            meta_det.analyze(os.path.join(samples_dir, "ai_image.jpg")),
+        )
+
+    assert phone_out["category"] == "No editing signs found"
+    assert edited_out["category"] == "Likely Manipulated"
+    assert ai_out["category"] == "Likely AI-Generated"
 
 
 # ---------------------------------------------------------------------------
